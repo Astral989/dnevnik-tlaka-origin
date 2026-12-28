@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="hr">
+<head>
+    <meta charset="utf-8">
+    <title>Dnevnik tlaka</title>
+    <meta name="claude:search" content="Telemedicinska aplikacija za unos i praćenje krvnog tlaka i pulsa. Korisnik unosi gornji i donji tlak, puls, datum i vrijeme, a popis mjerenja prikazuje obojenu oznaku stanja (visok, nizak, normalno). Podaci se čuvaju u pregledniku. Slično dnevniku tlaka.">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <style>
+        :root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+            --bg:#f4f7f8;--card:#fff;--text:#16262e;--muted:#5d7079;--line:#d9e2e6;--accent:#0f6e7c;--accent-t:#fff;
+            --hi-bg:#fde8e8;--hi:#b42318;--lo-bg:#e3eefc;--lo:#1d4fa3;--ok-bg:#e2f5e8;--ok:#1b7a3a;--err:#b42318;color-scheme:light}
+        @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1a1f;--card:#17262d;--text:#e6eff2;--muted:#9bb0b8;--line:#2a3f48;--accent:#4cc3d4;--accent-t:#06232a;
+            --hi-bg:#3c1a1a;--hi:#ff8f85;--lo-bg:#16294a;--lo:#8db6ff;--ok-bg:#163a24;--ok:#74dc98;--err:#ff8f85;color-scheme:dark}}
+        :root[data-theme="dark"]{--bg:#0f1a1f;--card:#17262d;--text:#e6eff2;--muted:#9bb0b8;--line:#2a3f48;--accent:#4cc3d4;--accent-t:#06232a;
+            --hi-bg:#3c1a1a;--hi:#ff8f85;--lo-bg:#16294a;--lo:#8db6ff;--ok-bg:#163a24;--ok:#74dc98;--err:#ff8f85;color-scheme:dark}
+        *{box-sizing:border-box}
+        html{scroll-padding-top:env(safe-area-inset-top,0px)}
+        body{margin:0;background:var(--bg);color:var(--text);overflow-wrap:break-word;font:1rem/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+        header{background:var(--accent);color:var(--accent-t);padding:18px 16px}
+        header h1{margin:0;font-size:1.3rem}header p{margin:2px 0 0;opacity:.85;font-size:.9rem}
+        main{max-width:760px;margin:0 auto;padding:16px;display:grid;gap:16px}
+        section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px}
+        h2{margin:0 0 12px;font-size:1.1rem}
+        .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr));gap:14px}
+        label{display:block;font-weight:600;font-size:.9rem;margin-bottom:4px}
+        input{width:100%;padding:10px 12px;font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:8px}
+        input:focus{outline:2px solid var(--accent);outline-offset:1px}
+        input.bad{border-color:var(--err)}
+        .err{color:var(--err);font-size:.85rem;min-height:1.2em;margin-top:3px}
+        button{margin-top:10px;padding:11px 22px;font:inherit;font-weight:600;background:var(--accent);color:var(--accent-t);border:0;border-radius:8px;cursor:pointer}
+        button:hover{filter:brightness(1.08)}
+        ul{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+        li{border:1px solid var(--line);border-radius:10px;padding:12px 14px;border-left-width:6px}
+        li.hi{border-left-color:var(--hi)}li.lo{border-left-color:var(--lo)}li.ok{border-left-color:var(--ok)}
+        .row{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:baseline;justify-content:space-between}
+        .big{font-size:1.3rem;font-weight:700}.big small{font-size:.8rem;font-weight:400;color:var(--muted)}
+        .when{color:var(--muted);font-size:.9rem}
+        .badge{display:inline-block;padding:3px 12px;border-radius:999px;font-weight:700;font-size:.85rem}
+        .hi .badge{background:var(--hi-bg);color:var(--hi)}.lo .badge{background:var(--lo-bg);color:var(--lo)}.ok .badge{background:var(--ok-bg);color:var(--ok)}
+        .advice{margin:8px 0 0;font-size:.88rem}
+        .hi .advice{color:var(--hi)}.lo .advice{color:var(--lo)}
+        .empty{text-align:center;color:var(--muted);padding:20px 0}
+        .period{border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:14px}
+        .chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+        .chip{margin:0;padding:6px 14px;font-size:.88rem;font-weight:600;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:999px}
+        .chip:hover{border-color:var(--accent);filter:none}
+        .chip.on{background:var(--accent);color:var(--accent-t);border-color:var(--accent)}
+        .prow{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end}
+        .prow>div{flex:1 1 9rem;min-width:0}
+        .ghost{margin:0;background:transparent;color:var(--accent);border:1px solid var(--accent)}
+        .note{font-size:.8rem;color:var(--muted);text-align:center;padding-bottom:12px}
+        :root[data-theme="light"]{--bg:#fff;--card:#fff;--text:#000;--muted:#4d4d4d;--line:#767676;--accent:#0b5d6b;--accent-t:#fff;
+            --hi-bg:#fde8e8;--hi:#a31515;--lo-bg:#e3eefc;--lo:#174a9c;--ok-bg:#e2f5e8;--ok:#14602d;--err:#a31515;color-scheme:light}
+        :root[data-theme="dark"]{--bg:#000;--card:#111;--text:#fff;--muted:#b8b8b8;--line:#7a7a7a;--accent:#4cc3d4;--accent-t:#000;
+            --hi-bg:#3c1a1a;--hi:#ff9f96;--lo-bg:#16294a;--lo:#9dc0ff;--ok-bg:#163a24;--ok:#80e6a2;--err:#ff9f96;color-scheme:dark}
+        header{background:var(--card);color:var(--text);border-bottom:2px solid var(--line);display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+        header p{opacity:1;color:var(--muted)}
+        .tgl{margin:0;padding:8px 14px;background:transparent;color:var(--text);border:2px solid var(--text);border-radius:999px;font-size:.9rem}
+        .tgl:hover{background:var(--text);color:var(--bg);filter:none}
+        .ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;min-width:0}
+        .tgl.on{background:var(--text);color:var(--bg)}
+        .tgl:disabled{opacity:.4;cursor:default}
+        .pct{font-weight:700;min-width:3.2em;text-align:center}
+        .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+        .acts .tgl,.mbtns .tgl{padding:6px 14px;font-size:.88rem}
+        .dng{color:var(--err);border-color:var(--err)}
+        .tgl.dng:hover{background:var(--err);color:var(--bg)}
+        .cn{margin:10px 0 0 8px}
+        .ovl{position:fixed;inset:0;background:rgba(0,0,0,.65);display:flex;align-items:center;justify-content:center;padding:16px;z-index:50}
+        .ovl[hidden]{display:none}
+        .mbox{background:var(--card);color:var(--text);border:2px solid var(--text);border-radius:14px;padding:20px;max-width:420px;width:100%;max-height:100%;overflow:auto}
+        .mbox p{margin:0 0 14px;font-weight:600}
+        .mbtns{display:flex;flex-wrap:wrap;gap:10px}
+        #toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 16px);transform:translateX(-50%);max-width:calc(100% - 32px);background:var(--text);color:var(--bg);padding:10px 18px;border-radius:10px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s;z-index:60;text-align:center}
+        #toast.show{opacity:1}
+        .pchip{margin:0;padding:6px 14px;font-size:.88rem;font-weight:600;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:999px}
+        .pchip:hover{border-color:var(--accent);filter:none}
+        .pchip.on{background:var(--accent);color:var(--accent-t);border-color:var(--accent)}
+        .avgs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,8rem),1fr));gap:12px;margin-bottom:10px}
+        .lbl{display:block;font-size:.85rem;color:var(--muted);font-weight:600}
+        .res{border:1px solid var(--line);border-left-width:6px;border-radius:10px;padding:12px 14px}
+        .res.hi{border-left-color:var(--hi)}.res.lo{border-left-color:var(--lo)}.res.ok{border-left-color:var(--ok)}
+        main[hidden]{display:none}
+        .atab{margin:0;padding:8px 18px;font-weight:600;background:var(--bg);color:var(--text);border:2px solid var(--line);border-radius:999px}
+        .atab:hover{border-color:var(--accent);filter:none}
+        .atab.on{background:var(--accent);color:var(--accent-t);border-color:var(--accent)}
+        #fin,#fup{margin-top:4px}
+        #prof{max-width:100%;text-align:left}
+        #gear{font-size:1.4rem;line-height:1;padding:8px 12px}
+        #settings section>.ctl{margin-top:4px}
+        #settings .when{margin:0 0 10px}
+    </style>
+</head>
+<body>
+<header><div><h1>Dnevnik tlaka</h1><p>Bilježite mjerenja i pratite kako se tlak mijenja</p></div><div class="ctl"><div class="ctl" role="group" aria-label="Veličina slova"><button type="button" class="tgl" id="fminus" aria-label="Smanji slova">A−</button><span class="pct" id="fval" aria-live="polite">100%</span><button type="button" class="tgl" id="fplus" aria-label="Povećaj slova">A+</button><button type="button" class="tgl" data-fs="100">Normalna</button><button type="button" class="tgl" data-fs="125">Velika</button><button type="button" class="tgl" data-fs="150">Vrlo velika</button></div><button type="button" class="tgl" id="tema" aria-pressed="false">Tamna tema</button><button type="button" class="tgl" id="prof" hidden aria-label="Moj profil"></button><button type="button" class="tgl" id="logout" hidden>Odjava</button></div><button type="button" class="tgl" id="gear" aria-label="Postavke" title="Postavke">&#9881;</button></header>
+<main id="settings" hidden>
+    <section>
+        <h2>Postavke</h2>
+        <button type="button" class="tgl" id="sback">← Natrag</button>
+    </section>
+    <section><h2>Veličina slova</h2><div id="s-font"></div></section>
+    <section><h2>Boja pozadine (tema)</h2><div class="ctl" id="s-theme"></div></section>
+    <section><h2>Račun</h2><p class="when" id="acct"></p><div class="ctl" id="s-acct"><button type="button" class="tgl" id="goin" hidden>Prijava</button></div></section>
+</main>
+<main id="auth" hidden>
+    <section>
+        <h2>Dobrodošli u Dnevnik tlaka</h2>
+        <div class="chips" role="group" aria-label="Prijava ili registracija">
+            <button type="button" class="atab on" id="tab-in" aria-pressed="true">Prijava</button>
+            <button type="button" class="atab" id="tab-up" aria-pressed="false">Registracija</button>
+        </div>
+        <form id="fin" novalidate>
+            <div><label for="ai-email">E-pošta</label><input id="ai-email" type="email" autocomplete="email"><div class="err" id="e-ai-email"></div></div>
+            <button type="submit">Prijavi se</button>
+        </form>
+        <div id="ulist" hidden></div>
+        <form id="fup" novalidate hidden>
+            <div class="grid">
+                <div><label for="au-ime">Ime</label><input id="au-ime" type="text" autocomplete="given-name" maxlength="50"><div class="err" id="e-au-ime"></div></div>
+                <div><label for="au-prez">Prezime</label><input id="au-prez" type="text" autocomplete="family-name" maxlength="50"><div class="err" id="e-au-prez"></div></div>
+                <div><label for="au-god">Godina rođenja</label><input id="au-god" type="text" inputmode="numeric" maxlength="4" placeholder="gggg"><div class="err" id="e-au-god"></div></div>
+                <div><label for="au-email">E-pošta</label><input id="au-email" type="email" autocomplete="email"><div class="err" id="e-au-email"></div></div>
+            </div>
+            <button type="submit">Izradi profil</button>
+        </form>
+    </section>
+    <p class="note">Profili i mjerenja spremaju se samo u ovom pregledniku. Prijava je putem e-pošte, bez lozinke, pa je ne koristite za osjetljive podatke na dijeljenom uređaju.</p>
+</main>
+<main id="app" hidden>
+    <section>
+        <h2 id="form-h">Novo mjerenje</h2>
+        <form id="f" novalidate>
+            <div class="grid">
+                <div><label for="sys">Gornji tlak (mmHg)</label><input id="sys" type="number" inputmode="numeric"><div class="err" id="e-sys"></div></div>
+                <div><label for="dia">Donji tlak (mmHg)</label><input id="dia" type="number" inputmode="numeric"><div class="err" id="e-dia"></div></div>
+                <div><label for="pul">Puls (otk./min)</label><input id="pul" type="number" inputmode="numeric"><div class="err" id="e-pul"></div></div>
+                <div><label for="dat">Datum</label><input id="dat" type="text" inputmode="numeric" placeholder="dd.mm.gggg" maxlength="10" autocomplete="off"><div class="err" id="e-dat"></div></div>
+                <div><label for="vri">Vrijeme</label><input id="vri" type="time"><div class="err" id="e-vri"></div></div>
+            </div>
+            <button type="submit" id="save">Spremi</button><button type="button" class="ghost cn" id="cancel" hidden>Odustani</button>
+        </form>
+    </section>
+    <section>
+        <h2>Prosjek mjerenja</h2>
+        <div class="chips" id="pchips" role="group" aria-label="Razdoblje prosjeka">
+            <button type="button" class="pchip on" data-p="7" aria-pressed="true">Zadnjih 7 dana</button>
+            <button type="button" class="pchip" data-p="1" aria-pressed="false">1 mjesec</button>
+            <button type="button" class="pchip" data-p="6" aria-pressed="false">6 mjeseci</button>
+            <button type="button" class="pchip" data-p="12" aria-pressed="false">12 mjeseci</button>
+            <button type="button" class="pchip" data-p="all" aria-pressed="false">Ukupno</button>
+        </div>
+        <div id="avg" aria-live="polite"></div>
+    </section>
+    <section>
+        <h2>Moja mjerenja</h2>
+        <div class="period" id="period">
+            <div class="chips" id="chips">
+                <button type="button" class="chip" data-q="today">Danas</button>
+                <button type="button" class="chip" data-q="7">Zadnjih 7 dana</button>
+                <button type="button" class="chip" data-q="30">Zadnjih 30 dana</button>
+                <button type="button" class="chip" data-q="month">Ovaj mjesec</button>
+                <button type="button" class="chip on" data-q="all">Sve</button>
+            </div>
+            <div class="prow">
+                <div><label for="fod">Od</label><input id="fod" type="text" inputmode="numeric" placeholder="dd.mm.gggg" maxlength="10" autocomplete="off"></div>
+                <div><label for="fdo">Do</label><input id="fdo" type="text" inputmode="numeric" placeholder="dd.mm.gggg" maxlength="10" autocomplete="off"></div>
+                <button type="button" class="ghost" id="freset">Poništi filtar</button>
+            </div>
+            <div class="err" id="e-filter"></div>
+        </div>
+        <div id="list"></div>
+    </section>
+    <p class="note">Aplikacija ne postavlja dijagnozu. Za procjenu zdravstvenog stanja obratite se liječniku.</p>
+</main>
+<div class="ovl" id="modal" hidden><div class="mbox" role="alertdialog" aria-modal="true" aria-labelledby="mtxt"><p id="mtxt">Jeste li sigurni da želite obrisati ovo mjerenje?</p><div class="mbtns"><button type="button" class="tgl dng" id="myes">Obriši</button><button type="button" class="tgl" id="mno">Odustani</button></div></div></div>
+<div id="toast" role="status" aria-live="polite"></div>
+<div class="ovl" id="pmodal" hidden><div class="mbox" role="dialog" aria-modal="true" aria-labelledby="pm-h"><h2 id="pm-h" style="margin:0 0 12px">Moj profil</h2>
+    <form id="fpf" novalidate>
+        <div class="grid" style="grid-template-columns:1fr">
+            <div><label for="pf-ime">Ime</label><input id="pf-ime" type="text" maxlength="50"><div class="err" id="e-pf-ime"></div></div>
+            <div><label for="pf-prez">Prezime</label><input id="pf-prez" type="text" maxlength="50"><div class="err" id="e-pf-prez"></div></div>
+            <div><label for="pf-god">Godina rođenja</label><input id="pf-god" type="text" inputmode="numeric" maxlength="4"><div class="err" id="e-pf-god"></div></div>
+            <div><label for="pf-email">E-pošta</label><input id="pf-email" type="email"><div class="err" id="e-pf-email"></div></div>
+        </div>
+        <p class="when" id="pf-info" style="margin:10px 0 0;font-weight:400"></p>
+        <div class="mbtns" style="margin-top:12px"><button type="submit" style="margin:0">Spremi promjene</button><button type="button" class="tgl" id="pclose">Zatvori</button><button type="button" class="tgl dng" id="pdel-btn">Obriši profil</button></div>
+    </form>
+    <div id="pdel" hidden style="margin-top:14px"><p>Jeste li sigurni da želite obrisati profil i sva njegova mjerenja?</p><div class="mbtns"><button type="button" class="tgl dng" id="pdyes">Obriši profil</button><button type="button" class="tgl" id="pdno">Odustani</button></div></div></div></div>
+<script>
+    var KEY = 'tlak-mjerenja';
+    var $ = function (id) { return document.getElementById(id); };
+    var items = [];
+
+    // Tema: svijetla/tamna, pamti se u pregledniku; bez spremljenog odabira prati postavku uređaja
+    var TKEY = 'tlak-tema';
+    function applyTheme(t) {
+        document.documentElement.setAttribute('data-theme', t);
+        var b = $('tema');
+        b.textContent = t === 'dark' ? '\u2600 Svijetla tema' : '\u263E Tamna tema';
+        b.setAttribute('aria-pressed', t === 'dark' ? 'true' : 'false');
+    }
+    var savedTheme = null;
+    try { savedTheme = localStorage.getItem(TKEY); } catch (e) {}
+    applyTheme(savedTheme === 'dark' || savedTheme === 'light' ? savedTheme :
+        (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
+    $('tema').addEventListener('click', function () {
+        var n = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+        applyTheme(n);
+        try { localStorage.setItem(TKEY, n); } catch (e) {}
+    });
+
+    function load() {
+        try { var r = localStorage.getItem(KEY); items = r ? JSON.parse(r) : []; if (!Array.isArray(items)) items = []; }
+        catch (e) { items = []; }
+    }
+    function persist() {
+        try { localStorage.setItem(KEY, JSON.stringify(items)); } catch (e) {}
+    }
+    function pad(n) { return String(n).padStart(2, '0'); }
+    function setNow() {
+        var d = new Date();
+        $('dat').value = dmy(d);
+        $('vri').value = pad(d.getHours()) + ':' + pad(d.getMinutes());
+    }
+    function status(s, d) {
+        if (s >= 140 || d >= 90) return { c: 'hi', t: 'Visok tlak', a: 'Javite se liječniku.' };
+        if (s < 90 || d < 60) return { c: 'lo', t: 'Nizak tlak', a: 'Javite se liječniku.' };
+        return { c: 'ok', t: 'Normalno', a: '' };
+    }
+    function fmt(ts) {
+        var d = new Date(ts);
+        return pad(d.getDate()) + '.' + pad(d.getMonth() + 1) + '.' + d.getFullYear() + '. u ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+    }
+    function esc(n) { return String(Number(n)); }
+
+    function render() {
+        renderAvg();
+        var el = $('list');
+        if (!items.length) { el.innerHTML = '<div class="empty">Još nema mjerenja</div>'; return; }
+        var fod = toISO($('fod').value), fdo = toISO($('fdo').value), bad = false, list = items;
+        if (fod && fdo && fod > fdo) bad = true;
+        $('e-filter').textContent = bad ? 'Početni datum mora biti prije završnog' : '';
+        $('fod').classList.toggle('bad', bad); $('fdo').classList.toggle('bad', bad);
+        if (!bad && (fod || fdo)) {
+            var lo = fod ? new Date(fod + 'T00:00:00').getTime() : -Infinity;
+            var hi = fdo ? new Date(fdo + 'T23:59:59.999').getTime() : Infinity;
+            list = items.filter(function (m) { return m.ts >= lo && m.ts <= hi; });
+            if (!list.length) { el.innerHTML = '<div class="empty">Nema mjerenja u odabranom razdoblju</div>'; return; }
+        }
+        var sorted = list.slice().sort(function (a, b) { return b.ts - a.ts || b.id - a.id; });
+        el.innerHTML = '<ul>' + sorted.map(function (m) {
+            var s = status(m.sys, m.dia);
+            return '<li class="' + s.c + '"><div class="row">' +
+                '<span class="big">' + esc(m.sys) + '/' + esc(m.dia) + ' <small>mmHg</small></span>' +
+                '<span class="big">' + esc(m.pul) + ' <small>otk./min</small></span>' +
+                '<span class="badge">' + s.t + '</span></div>' +
+                '<div class="when">' + fmt(m.ts) + '</div>' +
+                (s.a ? '<p class="advice">' + s.t + ': ' + s.a + '</p>' : '') +
+                '<div class="acts"><button type="button" class="tgl" data-a="edit" data-id="' + m.id + '">Ispravi</button>' +
+                '<button type="button" class="tgl dng" data-a="del" data-id="' + m.id + '">Obriši</button></div></li>';
+        }).join('') + '</ul>';
+    }
+
+    function setErr(k, msg) {
+        $('e-' + k).textContent = msg || '';
+        var inp = $(k === 'sys' || k === 'dia' || k === 'pul' || k === 'dat' || k === 'vri' ? k : k);
+        inp.classList.toggle('bad', !!msg);
+    }
+
+    // Pretpostavljeni dopušteni rasponi (fiziološki vjerodostojne vrijednosti)
+    var RANGE = { sys: [50, 300, 'Gornji tlak'], dia: [30, 200, 'Donji tlak'], pul: [20, 250, 'Puls'] };
+    var EMPTY = { sys: 'Upišite gornji tlak', dia: 'Upišite donji tlak', pul: 'Upišite puls', dat: 'Odaberite datum', vri: 'Odaberite vrijeme' };
+
+    $('f').addEventListener('submit', function (ev) {
+        ev.preventDefault();
+        var ok = true, v = {};
+        ['sys', 'dia', 'pul', 'dat', 'vri'].forEach(function (k) {
+            var raw = $(k).value.trim(), msg = '';
+            if (raw === '') msg = EMPTY[k];
+            else if (RANGE[k]) {
+                var n = Number(raw);
+                if (!isFinite(n) || n < RANGE[k][0] || n > RANGE[k][1]) msg = RANGE[k][2] + ' mora biti između ' + RANGE[k][0] + ' i ' + RANGE[k][1];
+                v[k] = n;
+            } else if (k === 'dat') { v.dat = toISO(raw); if (!v.dat) msg = 'Upišite datum kao dd.mm.gggg'; } else v[k] = raw;
+            setErr(k, msg);
+            if (msg) ok = false;
+        });
+        if (ok) {
+            var ts = new Date(v.dat + 'T' + v.vri).getTime();
+            if (isNaN(ts)) { setErr('dat', 'Neispravan datum'); ok = false; }
+            else if (ts > Date.now()) { setErr('dat', 'Datum ne može biti u budućnosti'); ok = false; }
+        }
+        if (!ok) return;
+        var msg = null;
+        if (editId !== null) {
+            for (var i = 0; i < items.length; i++) {
+                if (items[i].id === editId) { items[i].sys = v.sys; items[i].dia = v.dia; items[i].pul = v.pul; items[i].ts = ts; }
+            }
+            msg = 'Mjerenje je ispravljeno';
+            stopEdit(false);
+        } else {
+            items.push({ id: Date.now() + Math.random(), sys: v.sys, dia: v.dia, pul: v.pul, ts: ts });
+        }
+        persist(); render();
+        if (msg) toast(msg);
+        $('sys').value = ''; $('dia').value = ''; $('pul').value = '';
+        setNow();
+        $('sys').focus();
+    });
+    ['sys', 'dia', 'pul', 'dat', 'vri'].forEach(function (k) {
+        $(k).addEventListener('input', function () { setErr(k, ''); });
+    });
+
+    // Veličina slova: 80–200 %, prečaci (100/125/150) i A−/A+ (korak 10), pamti se u pregledniku
+    var FKEY = 'tlak-slova', FMIN = 80, FMAX = 200, fsz = 100;
+    function applyFs(p) {
+        fsz = Math.max(FMIN, Math.min(FMAX, Math.round(p)));
+        document.documentElement.style.fontSize = fsz + '%';
+        Array.prototype.forEach.call(document.querySelectorAll('[data-fs]'), function (b) {
+            var on = Number(b.getAttribute('data-fs')) === fsz;
+            b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
+        $('fminus').disabled = fsz <= FMIN; $('fplus').disabled = fsz >= FMAX;
+        $('fval').textContent = fsz + '%';
+    }
+    function setFs(p) { applyFs(p); try { localStorage.setItem(FKEY, String(fsz)); } catch (e) {} }
+    var savedFs = NaN;
+    try { savedFs = parseInt(localStorage.getItem(FKEY), 10); } catch (e) {}
+    applyFs(isNaN(savedFs) ? 100 : savedFs);
+    $('fminus').addEventListener('click', function () { setFs(fsz - 10); });
+    $('fplus').addEventListener('click', function () { setFs(fsz + 10); });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-fs]'), function (b) {
+        b.addEventListener('click', function () { setFs(Number(b.getAttribute('data-fs'))); });
+    });
+
+    // Datum se upisuje i prikazuje kao dan.mjesec.godina (dd.mm.gggg); interno se pretvara u ISO
+    function dmy(d) { return pad(d.getDate()) + '.' + pad(d.getMonth() + 1) + '.' + d.getFullYear(); }
+    function toISO(s) {
+        var m = /^(\d{1,2})\.(\d{1,2})\.(\d{4})$/.exec(String(s || '').trim());
+        if (!m) return '';
+        var dd = +m[1], mo = +m[2], y = +m[3], t = new Date(y, mo - 1, dd);
+        if (t.getFullYear() !== y || t.getMonth() !== mo - 1 || t.getDate() !== dd) return '';
+        return y + '-' + pad(mo) + '-' + pad(dd);
+    }
+    ['dat', 'fod', 'fdo'].forEach(function (id) {
+        $(id).addEventListener('input', function () {
+            var g = this.value.replace(/\D/g, '').slice(0, 8), o = g;
+            if (g.length > 4) o = g.slice(0, 2) + '.' + g.slice(2, 4) + '.' + g.slice(4);
+            else if (g.length > 2) o = g.slice(0, 2) + '.' + g.slice(2);
+            this.value = o;
+        });
+    });
+
+    // Komponenta za odabir razdoblja (brzi odabiri + vlastiti raspon), ponovno iskoristiva u US-07
+    function ymd(d) { return dmy(d); }
+    function quick(q) {
+        if (q === 'all') { $('fod').value = ''; $('fdo').value = ''; return; }
+        var t = new Date(), f = new Date();
+        if (q === '7') f.setDate(t.getDate() - 6);
+        else if (q === '30') f.setDate(t.getDate() - 29);
+        else if (q === 'month') f.setDate(1);
+        $('fod').value = ymd(f); $('fdo').value = ymd(t);
+    }
+    function markChip(q) {
+        Array.prototype.forEach.call(document.querySelectorAll('.chip'), function (c) { c.classList.toggle('on', c.getAttribute('data-q') === q); });
+    }
+    Array.prototype.forEach.call(document.querySelectorAll('.chip'), function (c) {
+        c.addEventListener('click', function () { var q = c.getAttribute('data-q'); quick(q); markChip(q); render(); });
+    });
+    ['fod', 'fdo'].forEach(function (id) {
+        $(id).addEventListener('input', function () { markChip(null); render(); });
+    });
+    $('freset').addEventListener('click', function () { $('fod').value = ''; $('fdo').value = ''; markChip('all'); render(); });
+
+    // Ispravak i brisanje mjerenja (potvrda i poruke su u stranici, ne u alert/confirm)
+    var editId = null, pendingDel = null;
+    function toast(t) {
+        var el = $('toast'); el.textContent = t; el.classList.add('show');
+        clearTimeout(toast.h); toast.h = setTimeout(function () { el.classList.remove('show'); }, 4000);
+    }
+    function stopEdit(clear) {
+        editId = null;
+        $('form-h').textContent = 'Novo mjerenje'; $('save').textContent = 'Spremi'; $('cancel').hidden = true;
+        if (clear) {
+            ['sys', 'dia', 'pul', 'dat', 'vri'].forEach(function (k) { if (k === 'sys' || k === 'dia' || k === 'pul') $(k).value = ''; setErr(k, ''); });
+            setNow();
+        }
+    }
+    function startEdit(m) {
+        editId = m.id;
+        var d = new Date(m.ts);
+        $('sys').value = m.sys; $('dia').value = m.dia; $('pul').value = m.pul;
+        $('dat').value = dmy(d);
+        $('vri').value = pad(d.getHours()) + ':' + pad(d.getMinutes());
+        ['sys', 'dia', 'pul', 'dat', 'vri'].forEach(function (k) { setErr(k, ''); });
+        $('form-h').textContent = 'Ispravak mjerenja'; $('save').textContent = 'Spremi ispravak'; $('cancel').hidden = false;
+        $('f').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        $('sys').focus({ preventScroll: true });
+    }
+    function closeModal() { $('modal').hidden = true; pendingDel = null; }
+    $('cancel').addEventListener('click', function () { stopEdit(true); });
+    $('list').addEventListener('click', function (e) {
+        var b = e.target.closest('[data-a]');
+        if (!b) return;
+        var id = b.getAttribute('data-id'), m = null;
+        items.forEach(function (x) { if (String(x.id) === id) m = x; });
+        if (!m) return;
+        if (b.getAttribute('data-a') === 'edit') startEdit(m);
+        else { pendingDel = m.id; $('modal').hidden = false; $('mno').focus(); }
+    });
+    $('mno').addEventListener('click', closeModal);
+    $('modal').addEventListener('click', function (e) { if (e.target === $('modal')) closeModal(); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('modal').hidden) closeModal(); });
+    $('myes').addEventListener('click', function () {
+        var id = pendingDel;
+        items = items.filter(function (x) { return x.id !== id; });
+        if (editId === id) stopEdit(true);
+        closeModal(); persist(); render(); toast('Mjerenje je obrisano');
+    });
+
+    // Prosjek: razdoblje se računa unatrag od trenutka otvaranja aplikacije
+    var openedAt = Date.now(), avgP = '7';
+    function avgStart(p) {
+        if (p === 'all') return -Infinity;
+        if (p === '7') return openedAt - 7 * 864e5;
+        var d = new Date(openedAt);
+        d.setMonth(d.getMonth() - Number(p));
+        return d.getTime();
+    }
+    function renderAvg() {
+        Array.prototype.forEach.call(document.querySelectorAll('.pchip'), function (b) {
+            var on = b.getAttribute('data-p') === avgP;
+            b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
+        var from = avgStart(avgP);
+        var sel = items.filter(function (m) { return m.ts >= from; });
+        var el = $('avg');
+        if (!sel.length) { el.innerHTML = '<div class="empty">Nema mjerenja u ovom razdoblju</div>'; return; }
+        var n = sel.length;
+        function mean(k) { return Math.round(sel.reduce(function (a, m) { return a + Number(m[k]); }, 0) / n); }
+        var s = mean('sys'), d = mean('dia'), p = mean('pul'), st = status(s, d);
+        el.innerHTML = '<div class="res ' + st.c + '"><div class="avgs">' +
+            '<div><span class="lbl">Gornji tlak</span><span class="big">' + s + ' <small>mmHg</small></span></div>' +
+            '<div><span class="lbl">Donji tlak</span><span class="big">' + d + ' <small>mmHg</small></span></div>' +
+            '<div><span class="lbl">Puls</span><span class="big">' + p + ' <small>otk./min</small></span></div></div>' +
+            '<div class="row"><span class="badge">' + st.t + '</span><span class="when">Na temelju ' + n + ' ' + (n === 1 ? 'mjerenja' : 'mjerenja') + '</span></div>' +
+            (st.a ? '<p class="advice">' + st.t + ': ' + st.a + '</p>' : '') + '</div>';
+    }
+    $('pchips').addEventListener('click', function (e) {
+        var b = e.target.closest('[data-p]');
+        if (!b) return;
+        avgP = b.getAttribute('data-p'); renderAvg();
+    });
+
+    // Profil i prijava (lokalno u pregledniku, bez servera i lozinke); mjerenja su odvojena po profilu
+    var UKEY = 'tlak-korisnici', SKEY = 'tlak-prijavljen', LEGACY = 'tlak-mjerenja', users = [], cur = null;
+    function loadUsers() {
+        try { var r = localStorage.getItem(UKEY); users = r ? JSON.parse(r) : []; if (!Array.isArray(users)) users = []; }
+        catch (e) { users = []; }
+    }
+    function saveUsers() { try { localStorage.setItem(UKEY, JSON.stringify(users)); } catch (e) {} }
+    function profCheck(p, excludeId) {
+        var v = { ime: $(p + 'ime').value.trim(), prez: $(p + 'prez').value.trim(), god: $(p + 'god').value.trim(), email: $(p + 'email').value.trim() };
+        var ok = true, y = new Date().getFullYear();
+        function bad(k, m) { setErr(p + k, m); ok = false; }
+        ['ime', 'prez', 'god', 'email'].forEach(function (k) { setErr(p + k, ''); });
+        if (!v.ime) bad('ime', 'Upišite ime');
+        if (!v.prez) bad('prez', 'Upišite prezime');
+        if (!v.god) bad('god', 'Upišite godinu rođenja');
+        else if (!/^\d{4}$/.test(v.god) || +v.god < 1900 || +v.god > y) bad('god', 'Godina rođenja mora biti između 1900 i ' + y);
+        if (!v.email) bad('email', 'Upišite e-poštu');
+        else if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.email)) bad('email', 'Upišite ispravnu e-poštu');
+        else if (users.some(function (u) { return u.id !== excludeId && u.email.toLowerCase() === v.email.toLowerCase(); })) bad('email', 'Profil s ovom e-poštom već postoji');
+        return ok ? v : null;
+    }
+    function switchTab(t) {
+        $('ulist').hidden = t !== 'in' || !users.length; renderUsers();
+        $('fin').hidden = t !== 'in'; $('fup').hidden = t !== 'up';
+        $('tab-in').classList.toggle('on', t === 'in'); $('tab-in').setAttribute('aria-pressed', t === 'in' ? 'true' : 'false');
+        $('tab-up').classList.toggle('on', t === 'up'); $('tab-up').setAttribute('aria-pressed', t === 'up' ? 'true' : 'false');
+    }
+    function showAuth(tab) {
+        cur = null;
+        $('settings').hidden = true; $('goin').hidden = false;
+        $('app').hidden = true; $('auth').hidden = false;
+        $('prof').hidden = true; $('logout').hidden = true;
+        $('modal').hidden = true; $('pmodal').hidden = true;
+        ['ai-email', 'au-ime', 'au-prez', 'au-god', 'au-email'].forEach(function (id) { $(id).value = ''; setErr(id, ''); });
+        switchTab(tab || (users.length ? 'in' : 'up'));
+    }
+    function startApp(u) {
+        cur = u; KEY = LEGACY + '-' + u.id; items = []; load();
+        stopEdit(true);
+        $('fod').value = ''; $('fdo').value = ''; markChip('all'); avgP = '7';
+        $('settings').hidden = true; $('goin').hidden = true;
+        $('auth').hidden = true; $('app').hidden = false;
+        $('prof').hidden = false; $('logout').hidden = false;
+        $('prof').textContent = '\uD83D\uDC64 ' + u.ime + ' ' + u.prez;
+        render(); window.scrollTo(0, 0);
+    }
+    function remember(id) { try { localStorage.setItem(SKEY, id); } catch (e) {} }
+    ['ai-email', 'au-ime', 'au-prez', 'au-god', 'au-email', 'pf-ime', 'pf-prez', 'pf-god', 'pf-email'].forEach(function (id) {
+        $(id).addEventListener('input', function () { setErr(id, ''); });
+    });
+    $('tab-in').addEventListener('click', function () { switchTab('in'); });
+    $('tab-up').addEventListener('click', function () { switchTab('up'); });
+    $('fin').addEventListener('submit', function (e) {
+        e.preventDefault();
+        var em = $('ai-email').value.trim().toLowerCase(), u = null;
+        if (!em) { setErr('ai-email', 'Upišite e-poštu'); return; }
+        users.forEach(function (x) { if (x.email.toLowerCase() === em) u = x; });
+        if (!u) { setErr('ai-email', 'Profil s ovom e-poštom ne postoji. Registrirajte se.'); return; }
+        remember(u.id); startApp(u);
+    });
+    $('fup').addEventListener('submit', function (e) {
+        e.preventDefault();
+        var v = profCheck('au-', null);
+        if (!v) return;
+        var u = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), ime: v.ime, prez: v.prez, god: Number(v.god), email: v.email };
+        if (!users.length) {
+            try { var old = localStorage.getItem(LEGACY); if (old !== null) { localStorage.setItem(LEGACY + '-' + u.id, old); localStorage.removeItem(LEGACY); } } catch (x) {}
+        }
+        users.push(u); saveUsers(); remember(u.id);
+        startApp(u); toast('Profil je izrađen. Dobrodošli, ' + u.ime + '!');
+    });
+    $('logout').addEventListener('click', function () {
+        try { localStorage.removeItem(SKEY); } catch (e) {}
+        showAuth('in'); toast('Odjavljeni ste');
+    });
+    $('prof').addEventListener('click', function () {
+        if (!cur) return;
+        $('pf-ime').value = cur.ime; $('pf-prez').value = cur.prez; $('pf-god').value = cur.god; $('pf-email').value = cur.email;
+        ['ime', 'prez', 'god', 'email'].forEach(function (k) { setErr('pf-' + k, ''); });
+        $('pf-info').textContent = 'Broj vaših mjerenja: ' + items.length; $('pdel').hidden = true;
+        $('pmodal').hidden = false; $('pf-ime').focus();
+    });
+    $('fpf').addEventListener('submit', function (e) {
+        e.preventDefault();
+        var v = profCheck('pf-', cur.id);
+        if (!v) return;
+        cur.ime = v.ime; cur.prez = v.prez; cur.god = Number(v.god); cur.email = v.email;
+        saveUsers(); $('prof').textContent = '\uD83D\uDC64 ' + cur.ime + ' ' + cur.prez;
+        $('pmodal').hidden = true; toast('Profil je spremljen');
+    });
+    $('pclose').addEventListener('click', function () { $('pmodal').hidden = true; });
+    $('pmodal').addEventListener('click', function (e) { if (e.target === $('pmodal')) $('pmodal').hidden = true; });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('pmodal').hidden) $('pmodal').hidden = true; });
+
+    // Popis profila na ovom uređaju (odabir bez upisivanja e-pošte) i brisanje profila
+    function renderUsers() {
+        var box = $('ulist'); box.textContent = '';
+        if (!users.length) return;
+        var h = document.createElement('p'); h.className = 'when'; h.style.margin = '14px 0 8px'; h.textContent = 'Profili na ovom uređaju:'; box.appendChild(h);
+        var wrap = document.createElement('div'); wrap.className = 'acts'; wrap.style.marginTop = '0';
+        users.forEach(function (u) {
+            var b = document.createElement('button'); b.type = 'button'; b.className = 'tgl'; b.style.textAlign = 'left'; b.style.maxWidth = '100%';
+            b.textContent = '\uD83D\uDC64 ' + u.ime + ' ' + u.prez + ' (' + u.email + ')';
+            b.addEventListener('click', function () { remember(u.id); startApp(u); });
+            wrap.appendChild(b);
+        });
+        box.appendChild(wrap);
+    }
+    $('pdel-btn').addEventListener('click', function () { $('pdel').hidden = false; });
+    $('pdno').addEventListener('click', function () { $('pdel').hidden = true; });
+    $('pdyes').addEventListener('click', function () {
+        var id = cur.id;
+        try { localStorage.removeItem(LEGACY + '-' + id); localStorage.removeItem(SKEY); } catch (e) {}
+        users = users.filter(function (x) { return x.id !== id; });
+        saveUsers(); showAuth(); toast('Profil je obrisan');
+    });
+
+    // Stranica Postavke: veličina slova, tema i račun na jednom mjestu (otvara se ikonom ⚙ u zaglavlju)
+    $('s-font').appendChild($('fminus').parentNode);
+    $('s-theme').appendChild($('tema'));
+    $('s-acct').insertBefore($('prof'), $('goin'));
+    $('s-acct').insertBefore($('logout'), $('goin'));
+    (function () { var hc = document.querySelector('header > .ctl'); if (hc) hc.parentNode.removeChild(hc); })();
+    function openSettings() {
+        $('app').hidden = true; $('auth').hidden = true; $('settings').hidden = false;
+        $('acct').textContent = cur ? 'Prijavljeni ste kao ' + cur.ime + ' ' + cur.prez + ' (' + cur.email + ').' : 'Niste prijavljeni.';
+        window.scrollTo(0, 0);
+    }
+    function closeSettings() {
+        $('settings').hidden = true; (cur ? $('app') : $('auth')).hidden = false;
+        window.scrollTo(0, 0);
+    }
+    $('gear').addEventListener('click', function () { if ($('settings').hidden) openSettings(); else closeSettings(); });
+    $('sback').addEventListener('click', closeSettings);
+    $('goin').addEventListener('click', closeSettings);
+
+    loadUsers(); setNow();
+    var sid = null, su = null;
+    try { sid = localStorage.getItem(SKEY); } catch (e) {}
+    users.forEach(function (x) { if (x.id === sid) su = x; });
+    if (su) startApp(su); else showAuth();
+</script>
+</body>
+</html>
